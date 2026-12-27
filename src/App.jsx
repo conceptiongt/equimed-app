@@ -1,4 +1,13 @@
 import { useState, useRef, useEffect } from "react";
+import { TecnicoProvider, useTecnico } from "./tecnico/store.jsx";
+import { MODE, signIn, signOut } from "./tecnico/db.js";
+import Inicio from "./tecnico/Inicio.jsx";
+import Equipos from "./tecnico/Equipos.jsx";
+import Servicios from "./tecnico/Servicios.jsx";
+import Agenda from "./tecnico/Agenda.jsx";
+import Tecnicos from "./tecnico/Tecnicos.jsx";
+import Avisos from "./tecnico/Avisos.jsx";
+import Importar from "./tecnico/Importar.jsx";
 
 const LOGO_COLOR = "https://placehold.co/200x60/0F4C81/white?text=EQUIMED";
 const LOGO_WHITE = "https://placehold.co/200x60/ffffff/0F4C81?text=EQUIMED";
@@ -181,6 +190,12 @@ const LoginScreen = ({ onLogin }) => {
 
   const login = () => {
     setLoading(true); setErr("");
+    if (MODE === "supabase") {
+      signIn(user.trim(), pass)
+        .then(u => onLogin({ id:u.id, username:u.email, role:u.user_metadata?.rol || "auxiliar", name:u.user_metadata?.nombre || u.email }))
+        .catch(() => { setErr("Correo o contraseña incorrectos"); setLoading(false); });
+      return;
+    }
     setTimeout(() => {
       const found = USERS.find(u => u.username === user && u.password === pass);
       if (found) onLogin(found);
@@ -197,7 +212,7 @@ const LoginScreen = ({ onLogin }) => {
         </div>
         <h2 style={{textAlign:"center",color:C.g900,margin:"0 0 28px",fontSize:19,fontWeight:600}}>Iniciar Sesión</h2>
         <div style={{marginBottom:18}}>
-          <label style={{fontSize:11,fontWeight:700,color:C.g700,display:"block",marginBottom:5,textTransform:"uppercase",letterSpacing:"0.5px"}}>Usuario</label>
+          <label style={{fontSize:11,fontWeight:700,color:C.g700,display:"block",marginBottom:5,textTransform:"uppercase",letterSpacing:"0.5px"}}>{MODE==="supabase"?"Correo":"Usuario"}</label>
           <input value={user} onChange={e=>setUser(e.target.value)} onKeyDown={e=>e.key==="Enter"&&login()} placeholder="Ingresa tu usuario" style={{width:"100%",padding:"11px 13px",border:`1.5px solid ${C.g300}`,borderRadius:9,fontSize:14,boxSizing:"border-box"}}/>
         </div>
         <div style={{marginBottom:24,position:"relative"}}>
@@ -215,11 +230,11 @@ const LoginScreen = ({ onLogin }) => {
         <button onClick={login} disabled={loading||!user||!pass} style={{width:"100%",padding:13,borderRadius:9,border:"none",background:(!user||!pass)?C.g300:C.primary,color:"white",fontSize:14,fontWeight:600,cursor:(!user||!pass)?"not-allowed":"pointer"}}>
           {loading?"Verificando...":"Ingresar"}
         </button>
-        <div style={{marginTop:24,padding:14,background:C.g100,borderRadius:9,fontSize:12,color:C.g500}}>
+        {MODE!=="supabase" && <div style={{marginTop:24,padding:14,background:C.g100,borderRadius:9,fontSize:12,color:C.g500}}>
           <p style={{margin:"0 0 5px",fontWeight:700,color:C.g700}}>Accesos disponibles:</p>
           <p style={{margin:"0 0 3px"}}>Administrador: <b>admin</b> / <b>equimed2026</b></p>
           <p style={{margin:0}}>Auxiliar: <b>auxiliar1</b> / <b>aux2026</b></p>
-        </div>
+        </div>}
         <p style={{textAlign:"center",marginTop:20,color:C.g500,fontSize:10}}>Mejorando el cuidado de la salud con tecnología avanzada.</p>
       </div>
     </div>
@@ -928,7 +943,8 @@ export default function App() {
   const [clients, setClients] = useState(initClients);
   const [products, setProducts] = useState(initProducts);
   const [quotes, setQuotes] = useState(()=>makeQuotes(initClients));
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const [activeSection, setActiveSection] = useState("tec-inicio");
+  const [navParams, setNavParams] = useState({});
   const [activeSub, setActiveSub] = useState(null);
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
@@ -949,11 +965,19 @@ export default function App() {
     setShowQuoteForm(false); setEditingQuote(null);
   };
 
-  const nav = (section, sub=null) => { setActiveSection(section); setActiveSub(sub); setShowQuoteForm(false); setEditingQuote(null); };
+  const nav = (section, sub=null, params={}) => { setActiveSection(section); setActiveSub(sub); setNavParams(params); setShowQuoteForm(false); setEditingQuote(null); };
+  const irA = (section, params={}) => nav(section, null, params);
   const toggleMenu = id => setExpandedMenus(m=>({...m,[id]:!m[id]}));
 
   const menuItems = [
-    {id:"dashboard",label:"Dashboard",icon:"dashboard"},
+    {id:"tec-inicio",label:"Inicio técnico",icon:"dashboard",group:"Control técnico"},
+    {id:"tec-equipos",label:"Equipos",icon:"package"},
+    {id:"tec-servicios",label:"Mantenimientos y servicios",icon:"maintenance"},
+    {id:"tec-agenda",label:"Agenda de técnicos",icon:"calendar"},
+    {id:"tec-tecnicos",label:"Técnicos",icon:"users"},
+    {id:"tec-avisos",label:"Avisos",icon:"alert",badge:true},
+    {id:"tec-importar",label:"Importar Excel",icon:"upload"},
+    {id:"dashboard",label:"Dashboard",icon:"dashboard",group:"Comercial"},
     {id:"cotizaciones",label:"Cotizaciones",icon:"quote",subs:[{id:"cot-publico",label:"Público"},{id:"cot-privado",label:"Privado"},{id:"cot-todas",label:"Todas"}]},
     {id:"mantenimientos",label:"Mantenimientos",icon:"maintenance"},
     {id:"arrendamientos",label:"Arrendamientos",icon:"rental"},
@@ -970,6 +994,13 @@ export default function App() {
         onAddClient={handleAddClient} nextCorrelative={nextCorrelative}/>
     );
     switch(activeSection){
+      case "tec-inicio":     return <Inicio irA={irA}/>;
+      case "tec-equipos":    return <Equipos/>;
+      case "tec-servicios":  return <Servicios key={JSON.stringify(navParams)} params={navParams}/>;
+      case "tec-agenda":     return <Agenda/>;
+      case "tec-tecnicos":   return <Tecnicos/>;
+      case "tec-avisos":     return <Avisos/>;
+      case "tec-importar":   return <Importar/>;
       case "dashboard":      return <Dashboard quotes={quotes}/>;
       case "cotizaciones":   return <QuotesList quotes={quotes} onNew={()=>setShowQuoteForm(true)} onEdit={q=>setEditingQuote(q)} category={activeSub==="cot-publico"?"Público":activeSub==="cot-privado"?"Privado":"all"}/>;
       case "mantenimientos": return <GenericSection title="Mantenimientos" quotes={quotes} type="Mantenimiento" showCalendar/>;
@@ -985,6 +1016,7 @@ export default function App() {
   };
 
   return (
+    <TecnicoProvider>
     <div style={{display:"flex",height:"100vh",fontFamily:"'Segoe UI',system-ui,sans-serif",background:C.bg,overflow:"hidden"}}>
       <div style={{width:240,background:C.sidebar,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto"}}>
         <div style={{padding:"22px 20px 16px",borderBottom:"1px solid rgba(255,255,255,0.08)"}}>
@@ -999,12 +1031,14 @@ export default function App() {
             const isExp=expandedMenus[item.id];
             return (
               <div key={item.id}>
+                {item.group && <div style={{padding:"14px 20px 6px",fontSize:10,fontWeight:700,letterSpacing:"0.8px",textTransform:"uppercase",color:"rgba(255,255,255,0.35)"}}>{item.group}</div>}
                 <button
                   onClick={()=>{ if(item.subs){ toggleMenu(item.id); nav(item.id,item.subs[0].id); } else nav(item.id); }}
                   style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"10px 20px",border:"none",background:isActive?"rgba(255,255,255,0.1)":"transparent",color:isActive?"white":"rgba(255,255,255,0.65)",cursor:"pointer",fontSize:13,fontWeight:isActive?600:400,textAlign:"left",borderLeft:isActive?`3px solid ${C.accent}`:"3px solid transparent"}}
                 >
                   <Icon name={item.icon} size={16} color={isActive?"white":"rgba(255,255,255,0.5)"}/>
                   <span style={{flex:1}}>{item.label}</span>
+                  {item.badge && <AvisosBadge/>}
                   {item.subs&&<Icon name={isExp?"chevron-down":"chevron-right"} size={12} color="rgba(255,255,255,0.3)"/>}
                 </button>
                 {item.subs&&isExp&&(
@@ -1039,13 +1073,33 @@ export default function App() {
             <div style={{width:36,height:36,background:currentUser.role==="admin"?C.primary:C.accent,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",color:"white",fontSize:14,fontWeight:700}}>
               {currentUser.name[0]}
             </div>
-            <button onClick={()=>setCurrentUser(null)} style={{background:"none",border:`1px solid ${C.g300}`,borderRadius:8,padding:"6px 10px",cursor:"pointer",color:C.g500,fontSize:11,display:"flex",alignItems:"center",gap:4}}>
+            <button onClick={()=>{ signOut(); setCurrentUser(null); }} style={{background:"none",border:`1px solid ${C.g300}`,borderRadius:8,padding:"6px 10px",cursor:"pointer",color:C.g500,fontSize:11,display:"flex",alignItems:"center",gap:4}}>
               <Icon name="x" size={12} color={C.g500}/> Salir
             </button>
           </div>
         </div>
+        <AvisoModo/>
         {renderContent()}
       </div>
     </div>
+    </TecnicoProvider>
   );
 }
+
+// Aviso de modo prueba y errores de guardado
+const AvisoModo = () => {
+  const t = useTecnico();
+  return (
+    <>
+      {t.modo==="local" && <div style={{background:"#FFF8E1",borderBottom:"1px solid #FFE082",color:"#8D6E00",fontSize:12,padding:"7px 24px"}}>Modo prueba: los datos se guardan solo en este navegador. Para usarla entre varias personas hay que conectar la base de datos.</div>}
+      {t.error && <div onClick={()=>t.setError(null)} style={{background:"#FDECEC",borderBottom:"1px solid #F5C2C2",color:C.danger,fontSize:12,padding:"7px 24px",cursor:"pointer"}}>No se pudo guardar: {t.error} (toca para cerrar)</div>}
+      {t.cargando && <div style={{padding:24,color:C.g500,fontSize:13}}>Cargando…</div>}
+    </>
+  );
+};
+
+const AvisosBadge = () => {
+  const t = useTecnico();
+  const n = t.avisosActivos.filter(a=>a.servicio).length;
+  return n ? <span style={{background:C.danger,color:"white",fontSize:10,fontWeight:700,borderRadius:10,padding:"1px 6px"}}>{n}</span> : null;
+};
