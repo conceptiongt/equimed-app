@@ -1,8 +1,51 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+
+// Estilos para celular: los anchos fijos de escritorio pasan a una columna.
+const CSS = `
+html,body{margin:0;padding:0;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+@media (max-width:760px){
+  .eq-page{padding:14px!important}
+  .eq-grid,.eq-split{grid-template-columns:1fr!important}
+  .eq-grid>*,.eq-split>*{grid-column:auto!important}
+  .eq-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .eq-stats>*:last-child:nth-child(odd){grid-column:span 2!important}
+  .eq-modal{padding:0!important;align-items:flex-end!important}
+  .eq-modal>div{max-width:100%!important;max-height:94dvh!important;border-radius:16px 16px 0 0!important}
+  input,select,textarea{font-size:16px!important}
+  .eq-hide-m{display:none!important}
+}
+@media (min-width:761px){.eq-only-m{display:none!important}}
+`;
+if (typeof document !== "undefined" && !document.getElementById("eq-css")) {
+  const st = document.createElement("style");
+  st.id = "eq-css";
+  st.textContent = CSS;
+  document.head.appendChild(st);
+}
+
+export const MOBILE_BP = 760;
+export function useIsMobile() {
+  const q = () => typeof window !== "undefined" && window.innerWidth <= MOBILE_BP;
+  const [m, setM] = useState(q);
+  useEffect(() => {
+    const h = () => setM(q());
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, []);
+  return m;
+}
+
+// Tarjeta para listas en celular (en lugar de tablas anchas)
+export const MCard = ({ children, onClick, accent }) => (
+  <div onClick={onClick} style={{ background: "white", border: "1px solid #EEF2F7", borderLeft: accent ? `4px solid ${accent}` : "1px solid #EEF2F7", borderRadius: 12, padding: "12px 14px", marginBottom: 10, cursor: onClick ? "pointer" : "default", fontSize: 13 }}>
+    {children}
+  </div>
+);
 import { C } from "./theme.js";
 
 export const Page = ({ title, subtitle, actions, children }) => (
-  <div style={{ padding: 24 }}>
+  <div className="eq-page" style={{ padding: 24 }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
       <div>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: C.g900 }}>{title}</h2>
@@ -82,7 +125,7 @@ export const Modal = ({ title, onClose, children, width = 640, footer }) => {
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return (
-    <div onMouseDown={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,37,64,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}>
+    <div className="eq-modal" onMouseDown={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,37,64,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}>
       <div onMouseDown={(e) => e.stopPropagation()} style={{ background: "white", borderRadius: 14, width: "100%", maxWidth: width, maxHeight: "90vh", display: "flex", flexDirection: "column", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}>
         <div style={{ padding: "16px 20px", borderBottom: `1px solid ${C.g200}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <h3 style={{ margin: 0, fontSize: 16, color: C.g900 }}>{title}</h3>

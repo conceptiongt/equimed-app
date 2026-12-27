@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { C, COBERTURAS } from "./theme.js";
 import { useTecnico } from "./store.jsx";
-import { Page, Btn, Badge, Modal, Field, Input, Select, Textarea, Table, Td, grid } from "./ui.jsx";
+import { Page, Btn, Badge, Modal, Field, Input, Select, Textarea, Table, Td, grid, useIsMobile, MCard } from "./ui.jsx";
 import { fmtFecha, garantiaVence, estadoVisible, hoy, diffDays } from "./logic.js";
 import { ServicioModal } from "./Servicios.jsx";
 
@@ -13,6 +13,7 @@ function EquipoModal({ equipo, onClose }) {
   const [f, setF] = useState({ ...VACIO, ...equipo });
   const [generar, setGenerar] = useState(true);
   const [srv, setSrv] = useState(null);
+  const movilFicha = useIsMobile();
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const clientes = useMemo(() => [...new Set(t.equipos.map((e) => e.cliente).filter(Boolean))].sort(), [t.equipos]);
   const servicios = t.servicios.filter((s) => s.equipo_id === f.id).sort((a, b) => (a.fecha_programada || "").localeCompare(b.fecha_programada || ""));
@@ -27,7 +28,7 @@ function EquipoModal({ equipo, onClose }) {
   return (
     <Modal title={nuevo ? "Nuevo equipo" : `${f.tipo} ${f.marca} ${f.modelo}`} width={820} onClose={onClose}
       footer={<><Btn kind="ghost" onClick={onClose}>Cerrar</Btn><Btn onClick={guardar} disabled={!f.tipo || !f.cliente}>{nuevo ? "Guardar equipo" : "Guardar cambios"}</Btn></>}>
-      <div style={grid(3)}>
+      <div className="eq-grid" style={grid(3)}>
         <Field label="Tipo de equipo"><Input value={f.tipo} onChange={(e) => set("tipo", e.target.value)} placeholder="Monitor de signos vitales" /></Field>
         <Field label="Marca"><Input value={f.marca} onChange={(e) => set("marca", e.target.value)} /></Field>
         <Field label="Modelo"><Input value={f.modelo} onChange={(e) => set("modelo", e.target.value)} /></Field>
@@ -60,6 +61,13 @@ function EquipoModal({ equipo, onClose }) {
             <h4 style={{ margin: 0, fontSize: 14, color: C.g900 }}>Servicios de este equipo</h4>
             <Btn small onClick={() => setSrv({ nuevo: true })}>+ Agregar servicio</Btn>
           </div>
+          {movilFicha ? servicios.map((s) => (
+            <MCard key={s.id} onClick={() => setSrv(s)}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><b>{s.tipo === "Mantenimiento preventivo" ? `${s.numero}.º mantenimiento` : s.tipo}</b><Badge text={estadoVisible(s)} /></div>
+              <div style={{ color: C.g700, marginTop: 2 }}>{fmtFecha(s.fecha_realizada || s.fecha_programada)} · {t.tecnicos.find((x) => x.id === s.tecnico_id)?.nombre || "Sin técnico"}</div>
+              <div style={{ fontSize: 12, color: s.hoja_servicio ? C.g700 : s.estado === "Realizado" ? C.warning : C.g500 }}>{s.hoja_servicio ? `📄 ${s.hoja_nombre || "Escaneo"}` : s.estado === "Realizado" ? "Falta subir la hoja" : "Sin hoja todavía"}</div>
+            </MCard>
+          )) : (
           <Table head={["Servicio", "Fecha", "Técnico", "Hoja de servicio", "Estado"]} empty={servicios.length ? null : "Sin servicios todavía."}>
             {servicios.map((s) => (
               <tr key={s.id} onClick={() => setSrv(s)} style={{ cursor: "pointer" }}>
@@ -71,6 +79,7 @@ function EquipoModal({ equipo, onClose }) {
               </tr>
             ))}
           </Table>
+          )}
         </div>
       )}
       {srv && <ServicioModal servicio={srv.nuevo ? null : srv} equipoId={f.id} onClose={() => setSrv(null)} />}
@@ -96,6 +105,7 @@ export default function Equipos() {
   const [cliente, setCliente] = useState("Todos");
   const [garantia, setGarantia] = useState("Todas");
   const [abrir, setAbrir] = useState(null);
+  const movil = useIsMobile();
   const tecById = useMemo(() => new Map(t.tecnicos.map((x) => [x.id, x])), [t.tecnicos]);
   const clientes = useMemo(() => ["Todos", ...new Set(t.equipos.map((e) => e.cliente).filter(Boolean))].sort(), [t.equipos]);
   const prevPorEquipo = useMemo(() => {
@@ -119,11 +129,39 @@ export default function Equipos() {
 
   return (
     <Page title="Equipos" subtitle={`${t.equipos.length} equipos registrados`} actions={<Btn onClick={() => setAbrir({})}>+ Nuevo equipo</Btn>}>
-      <div style={{ ...grid(3), marginBottom: 14 }}>
+      <div className="eq-grid" style={{ ...grid(3), marginBottom: 14 }}>
         <Input placeholder="Buscar por tipo, marca, modelo, serie o cliente" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={cliente} onChange={(e) => setCliente(e.target.value)} options={clientes} />
         <Select value={garantia} onChange={(e) => setGarantia(e.target.value)} options={["Todas", "Vigente", "Por vencer", "Vencida"]} />
       </div>
+      {movil ? (
+        <div>
+          {!filas.length && <p style={{ color: C.g500, fontSize: 13 }}>No hay equipos con este filtro.</p>}
+          {filas.slice(0, 150).map((e) => {
+            const v = garantiaVence(e);
+            const p = prevPorEquipo.get(e.id) || {};
+            const n = Math.max(e.mantenimientos_ofrecidos || 0, Object.keys(p).length);
+            return (
+              <MCard key={e.id} onClick={() => setAbrir(e)}>
+                <div style={{ fontWeight: 700, color: C.g900 }}>{e.tipo}</div>
+                <div style={{ color: C.g700 }}>{e.marca} {e.modelo} · <span style={{ fontFamily: "monospace" }}>{e.serie || "—"}</span></div>
+                <div style={{ color: C.g700, marginTop: 2 }}>{e.cliente}</div>
+                <div style={{ fontSize: 12, color: v && v < hoy() ? C.danger : C.g500, marginTop: 2 }}>Garantía {e.garantia_meses || 0} meses{v ? `, vence ${fmtFecha(v)}` : ""}</div>
+                {n > 0 && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 6, marginTop: 8 }}>
+                    {Array.from({ length: Math.min(n, 4) }, (_, i) => i + 1).map((k) => (
+                      <div key={k} style={{ background: "#F7F9FC", borderRadius: 8, padding: "6px 8px" }}>
+                        <div style={{ fontSize: 10, color: C.g500, fontWeight: 700 }}>{k}.º MANTENIMIENTO</div>
+                        {celdaMant(p[k], tecById)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </MCard>
+            );
+          })}
+        </div>
+      ) : (
       <Table head={["Equipo", "Serie", "Cliente", "Garantía", "1.º mant.", "2.º mant.", "3.º mant.", "4.º mant."]} empty={filas.length ? null : "No hay equipos con este filtro."}>
         {filas.slice(0, 400).map((e) => {
           const v = garantiaVence(e);
@@ -139,7 +177,8 @@ export default function Equipos() {
           );
         })}
       </Table>
-      {filas.length > 400 && <p style={{ fontSize: 12, color: C.g500 }}>Se muestran 400 de {filas.length}. Usa la búsqueda para acotar.</p>}
+      )}
+      {filas.length > (movil ? 150 : 400) && <p style={{ fontSize: 12, color: C.g500 }}>Se muestran {movil ? 150 : 400} de {filas.length}. Usa la búsqueda para acotar.</p>}
       {abrir && <EquipoModal equipo={abrir} onClose={() => setAbrir(null)} />}
     </Page>
   );

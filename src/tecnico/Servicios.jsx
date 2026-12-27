@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { C, TIPOS_SERVICIO, ESTADOS_SERVICIO } from "./theme.js";
 import { useTecnico } from "./store.jsx";
-import { Page, Btn, Badge, Modal, Field, Input, Select, Textarea, Table, Td, grid } from "./ui.jsx";
+import { Page, Btn, Badge, Modal, Field, Input, Select, Textarea, Table, Td, grid, useIsMobile, MCard } from "./ui.jsx";
 import { estadoVisible, fmtFecha, hoy, ausenteEn, cerrado } from "./logic.js";
 
 export function opcionesTecnico(t, fecha, excluirServicioId) {
@@ -44,7 +44,7 @@ export function ServicioModal({ servicio, equipoId, onClose }) {
   return (
     <Modal title={nuevo ? "Nuevo servicio" : `${f.tipo}${f.numero ? ` ${f.numero}` : ""}`} onClose={onClose}
       footer={<><Btn kind="ghost" onClick={onClose}>Cancelar</Btn><Btn onClick={guardar} disabled={guardando || !f.equipo_id}>{guardando ? "Guardando…" : "Guardar"}</Btn></>}>
-      <div style={grid(2)}>
+      <div className="eq-grid" style={grid(2)}>
         <Field label="Equipo" span={2}>
           {nuevo && !equipoId ? (
             <Select value={f.equipo_id} onChange={(e) => set("equipo_id", e.target.value)}
@@ -80,6 +80,7 @@ export default function Servicios({ params = {} }) {
   const [tecnico, setTecnico] = useState("Todos");
   const [q, setQ] = useState("");
   const [editar, setEditar] = useState(null);
+  const movil = useIsMobile();
 
   const eqById = useMemo(() => new Map(t.equipos.map((e) => [e.id, e])), [t.equipos]);
   const tecById = useMemo(() => new Map(t.tecnicos.map((x) => [x.id, x])), [t.tecnicos]);
@@ -106,17 +107,32 @@ export default function Servicios({ params = {} }) {
   return (
     <Page title="Mantenimientos y servicios" subtitle="Instalaciones, preventivos, reparaciones y garantías"
       actions={<Btn onClick={() => setEditar({})}>+ Nuevo servicio</Btn>}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: movil ? "nowrap" : "wrap", overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
         {[["abiertos", "Abiertos"], ["Vencido", "Vencidos"], ["Próximo", "Próximos 15 días"], ["sin-tecnico", "Sin técnico"], ["Realizado", "Realizados"], ["todos", "Todos"]].map(([id, l]) => (
           <Btn key={id} small kind={filtro === id ? "primary" : "ghost"} onClick={() => setFiltro(id)}>{l}</Btn>
         ))}
       </div>
-      <div style={{ ...grid(4), marginBottom: 14 }}>
+      <div className="eq-grid" style={{ ...grid(4), marginBottom: 14 }}>
         <Input placeholder="Buscar equipo, serie, hospital…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select value={tipo} onChange={(e) => setTipo(e.target.value)} options={["Todos", ...TIPOS_SERVICIO]} />
         <Select value={cliente} onChange={(e) => setCliente(e.target.value)} options={clientes} />
         <Select value={tecnico} onChange={(e) => setTecnico(e.target.value)} options={[{ value: "Todos", label: "Todos los técnicos" }, ...t.tecnicos.map((x) => ({ value: x.id, label: x.nombre }))]} />
       </div>
+      {movil ? (
+        <div>
+          {!filas.length && <p style={{ color: C.g500, fontSize: 13 }}>No hay servicios con este filtro.</p>}
+          {filas.slice(0, 150).map(({ s, e, est }) => (
+            <MCard key={s.id} onClick={() => setEditar(s)} accent={est === "Vencido" ? C.danger : est === "Próximo" ? C.warning : est === "Realizado" ? C.success : C.g300}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+                <b>{fmtFecha(s.fecha_realizada || s.fecha_programada)}</b><Badge text={est} />
+              </div>
+              <div style={{ fontWeight: 600, color: C.g900 }}>{e?.cliente || "—"}</div>
+              <div style={{ color: C.g700 }}>{e ? `${e.tipo} ${e.marca} ${e.modelo}` : "—"} · Serie {e?.serie || "—"}</div>
+              <div style={{ marginTop: 4, color: C.g700 }}>{s.tipo}{s.numero ? ` ${s.numero}` : ""} · <span style={{ color: s.tecnico_id ? C.g900 : C.danger }}>{tecById.get(s.tecnico_id)?.nombre || "Sin técnico"}</span>{s.hoja_servicio ? " · 📄" : ""}</div>
+            </MCard>
+          ))}
+        </div>
+      ) : (
       <Table head={["Fecha", "Hospital", "Equipo", "Servicio", "Técnico", "Hoja", "Estado"]} empty={filas.length ? null : "No hay servicios con este filtro."}>
         {filas.slice(0, 300).map(({ s, e, est }) => (
           <tr key={s.id} onClick={() => setEditar(s)} style={{ cursor: "pointer" }}>
@@ -130,7 +146,8 @@ export default function Servicios({ params = {} }) {
           </tr>
         ))}
       </Table>
-      {filas.length > 300 && <p style={{ fontSize: 12, color: C.g500 }}>Se muestran 300 de {filas.length}. Usa los filtros para acotar.</p>}
+      )}
+      {filas.length > (movil ? 150 : 300) && <p style={{ fontSize: 12, color: C.g500 }}>Se muestran {movil ? 150 : 300} de {filas.length}. Usa los filtros para acotar.</p>}
       {editar && <ServicioModal servicio={editar.id ? editar : null} onClose={() => setEditar(null)} />}
     </Page>
   );

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { TecnicoProvider, useTecnico } from "./tecnico/store.jsx";
+import { useIsMobile } from "./tecnico/ui.jsx";
 import { MODE, signIn, signOut } from "./tecnico/db.js";
 import Inicio from "./tecnico/Inicio.jsx";
 import Equipos from "./tecnico/Equipos.jsx";
@@ -204,8 +205,8 @@ const LoginScreen = ({ onLogin }) => {
   };
 
   return (
-    <div style={{minHeight:"100vh",background:`linear-gradient(135deg, ${C.sidebar} 0%, ${C.primary} 55%, ${C.accent} 100%)`,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Segoe UI',system-ui,sans-serif"}}>
-      <div style={{width:420,background:"white",borderRadius:20,padding:48,boxShadow:"0 24px 64px rgba(0,0,0,0.25)"}}>
+    <div style={{minHeight:"100vh",background:`linear-gradient(135deg, ${C.sidebar} 0%, ${C.primary} 55%, ${C.accent} 100%)`,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'Segoe UI',system-ui,sans-serif",padding:16,boxSizing:"border-box"}}>
+      <div style={{width:"100%",maxWidth:420,boxSizing:"border-box",background:"white",borderRadius:20,padding:"clamp(24px,7vw,48px)",boxShadow:"0 24px 64px rgba(0,0,0,0.25)"}}>
         <div style={{textAlign:"center",marginBottom:32}}>
           <img src={LOGO_COLOR} alt="EQUIMED" style={{height:56,objectFit:"contain",marginBottom:10}}/>
           <p style={{color:C.g500,margin:0,fontSize:13}}>Sistema de Gestión Médica</p>
@@ -949,6 +950,8 @@ export default function App() {
   const [showQuoteForm, setShowQuoteForm] = useState(false);
   const [editingQuote, setEditingQuote] = useState(null);
   const [expandedMenus, setExpandedMenus] = useState({cotizaciones:true});
+  const movil = useIsMobile();
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   if (!currentUser) return <LoginScreen onLogin={setCurrentUser}/>;
 
@@ -965,7 +968,7 @@ export default function App() {
     setShowQuoteForm(false); setEditingQuote(null);
   };
 
-  const nav = (section, sub=null, params={}) => { setActiveSection(section); setActiveSub(sub); setNavParams(params); setShowQuoteForm(false); setEditingQuote(null); };
+  const nav = (section, sub=null, params={}) => { setMenuAbierto(false); setActiveSection(section); setActiveSub(sub); setNavParams(params); setShowQuoteForm(false); setEditingQuote(null); };
   const irA = (section, params={}) => nav(section, null, params);
   const toggleMenu = id => setExpandedMenus(m=>({...m,[id]:!m[id]}));
 
@@ -1017,8 +1020,9 @@ export default function App() {
 
   return (
     <TecnicoProvider>
-    <div style={{display:"flex",height:"100vh",fontFamily:"'Segoe UI',system-ui,sans-serif",background:C.bg,overflow:"hidden"}}>
-      <div style={{width:240,background:C.sidebar,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto"}}>
+    <div style={{display:"flex",height:"100dvh",fontFamily:"'Segoe UI',system-ui,sans-serif",background:C.bg,overflow:"hidden"}}>
+      {movil && menuAbierto && <div onClick={()=>setMenuAbierto(false)} style={{position:"fixed",inset:0,background:"rgba(10,37,64,0.45)",zIndex:40}}/>}
+      <div style={{width:movil?270:240,background:C.sidebar,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto",...(movil?{position:"fixed",top:0,bottom:0,left:0,zIndex:50,transform:menuAbierto?"translateX(0)":"translateX(-100%)",transition:"transform 0.2s",boxShadow:menuAbierto?"4px 0 24px rgba(0,0,0,0.3)":"none"}:{})}}>
         <div style={{padding:"22px 20px 16px",borderBottom:"1px solid rgba(255,255,255,0.08)"}}>
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
             <img src={LOGO_WHITE} alt="EQUIMED" style={{width:160,objectFit:"contain"}}/>
@@ -1059,14 +1063,16 @@ export default function App() {
         </div>
       </div>
 
-      <div style={{flex:1,overflowY:"auto",background:C.bg}}>
-        <div style={{background:"white",borderBottom:`1px solid ${C.g200}`,padding:"11px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:10}}>
-          <span style={{color:C.g500,fontSize:13}}>
+      <div style={{flex:1,minWidth:0,overflowY:"auto",background:C.bg}}>
+        <div style={{background:"white",borderBottom:`1px solid ${C.g200}`,padding:movil?"9px 12px":"11px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,position:"sticky",top:0,zIndex:10}}>
+          {movil && <button onClick={()=>setMenuAbierto(true)} aria-label="Menú" style={{border:"none",background:"none",padding:6,cursor:"pointer",fontSize:22,lineHeight:1,color:C.g900}}>☰</button>}
+          <span style={{color:C.g500,fontSize:13,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
             {menuItems.find(m=>m.id===activeSection)?.label}
             {activeSub&&` › ${menuItems.find(m=>m.id===activeSection)?.subs?.find(s=>s.id===activeSub)?.label}`}
           </span>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <div style={{textAlign:"right"}}>
+            {movil && <BotonAvisos onClick={()=>nav("tec-avisos")}/>}
+            <div className="eq-hide-m" style={{textAlign:"right"}}>
               <p style={{margin:0,fontSize:13,fontWeight:600,color:C.g900}}>{currentUser.name}</p>
               <p style={{margin:0,fontSize:11,color:currentUser.role==="admin"?C.primary:C.accent}}>{currentUser.role==="admin"?"Administrador General":"Auxiliar"}</p>
             </div>
@@ -1095,6 +1101,17 @@ const AvisoModo = () => {
       {t.error && <div onClick={()=>t.setError(null)} style={{background:"#FDECEC",borderBottom:"1px solid #F5C2C2",color:C.danger,fontSize:12,padding:"7px 24px",cursor:"pointer"}}>No se pudo guardar: {t.error} (toca para cerrar)</div>}
       {t.cargando && <div style={{padding:24,color:C.g500,fontSize:13}}>Cargando…</div>}
     </>
+  );
+};
+
+const BotonAvisos = ({ onClick }) => {
+  const t = useTecnico();
+  const n = t.avisosActivos.filter(a=>a.servicio).length;
+  return (
+    <button onClick={onClick} aria-label="Avisos" style={{position:"relative",border:"none",background:"none",padding:6,cursor:"pointer"}}>
+      <Icon name="alert" size={20} color={n?C.danger:C.g500}/>
+      {n>0 && <span style={{position:"absolute",top:0,right:0,background:C.danger,color:"white",fontSize:9,fontWeight:700,borderRadius:8,padding:"0 4px"}}>{n}</span>}
+    </button>
   );
 };
 

@@ -45,7 +45,7 @@ export default function Importar() {
 
   return (
     <Page title="Importar Excel" subtitle="Carga la base de equipos vendidos con sus mantenimientos">
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(260px,1fr)", gap: 18, alignItems: "start" }}>
+      <div className="eq-split" style={{ display: "grid", gridTemplateColumns: "minmax(0,1.5fr) minmax(260px,1fr)", gap: 18, alignItems: "start" }}>
         <Card title="1. Elige el archivo">
           <p style={{ marginTop: 0, fontSize: 13, color: C.g700 }}>
             Excel (.xlsx) o CSV. Reconozco las columnas por su nombre: tipo de equipo, marca, modelo, número de serie, cliente, dirección,
