@@ -100,7 +100,7 @@ export const Table = ({ head, children, empty }) => (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
       <thead>
         <tr style={{ background: C.g100, borderBottom: `2px solid ${C.g200}` }}>
-          {head.map((h) => <th key={h} style={{ textAlign: "left", padding: "10px 14px", color: C.g700, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>)}
+          {head.map((h, i) => <th key={i} style={{ textAlign: "left", padding: "10px 14px", color: C.g700, fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>)}
         </tr>
       </thead>
       <tbody>{children}</tbody>
