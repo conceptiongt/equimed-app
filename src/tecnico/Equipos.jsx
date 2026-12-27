@@ -45,6 +45,7 @@ function EquipoModal({ equipo, onClose }) {
         <Field label="Fecha de venta / entrega"><Input type="date" value={f.fecha_entrega || ""} onChange={(e) => set("fecha_entrega", e.target.value)} /></Field>
         <Field label="Garantía (meses)"><Input type="number" min="0" value={f.garantia_meses} onChange={(e) => set("garantia_meses", e.target.value)} /></Field>
         <Field label="Mantenimientos en la garantía"><Input type="number" min="0" max="12" value={f.mantenimientos_ofrecidos} onChange={(e) => set("mantenimientos_ofrecidos", e.target.value)} /></Field>
+        <Field label="Especialidad"><Select value={f.especialidad_id || ""} onChange={(e) => set("especialidad_id", e.target.value)} options={[{ value: "", label: "Sin especialidad" }, ...t.especialidades.filter((x) => x.activo !== false).map((x) => ({ value: x.id, label: x.nombre }))]} /></Field>
         <Field label="Se atiende por"><Select value={f.cobertura} onChange={(e) => set("cobertura", e.target.value)} options={COBERTURAS} /></Field>
         <Field label="Garantía vence"><div style={{ fontSize: 13, padding: "8px 0" }}>{v ? fmtFecha(v) : "—"}</div></Field>
         <Field label="Notas" span={3}><Textarea value={f.notas} onChange={(e) => set("notas", e.target.value)} placeholder="Contrato, calendario que manda el hospital, contacto del área…" /></Field>
@@ -118,6 +119,7 @@ export default function Equipos() {
   }, [t.servicios]);
 
   const filas = t.equipos.filter((e) => {
+    if (t.especialidad && e.especialidad_id !== t.especialidad) return false;
     if (cliente !== "Todos" && e.cliente !== cliente) return false;
     const v = garantiaVence(e);
     if (garantia === "Vigente" && !(v && v >= hoy())) return false;

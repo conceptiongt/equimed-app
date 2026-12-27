@@ -9,6 +9,12 @@ import Agenda from "./tecnico/Agenda.jsx";
 import Tecnicos from "./tecnico/Tecnicos.jsx";
 import Avisos from "./tecnico/Avisos.jsx";
 import Importar from "./tecnico/Importar.jsx";
+import Cotizaciones from "./comercial/Cotizaciones.jsx";
+import Importaciones from "./comercial/Importaciones.jsx";
+import Costeador from "./comercial/Costeador.jsx";
+import Catalogo from "./comercial/Catalogo.jsx";
+import { Especialidades, Monedas, Proveedores, Clientes } from "./comercial/BaseDatos.jsx";
+import { FiltroEspecialidad } from "./comercial/comun.jsx";
 
 const LOGO_COLOR = "https://placehold.co/200x60/0F4C81/white?text=EQUIMED";
 const LOGO_WHITE = "https://placehold.co/200x60/ffffff/0F4C81?text=EQUIMED";
@@ -981,13 +987,15 @@ export default function App() {
     {id:"tec-avisos",label:"Avisos",icon:"alert",badge:true},
     {id:"tec-importar",label:"Importar Excel",icon:"upload"},
     {id:"dashboard",label:"Dashboard",icon:"dashboard",group:"Comercial"},
-    {id:"cotizaciones",label:"Cotizaciones",icon:"quote",subs:[{id:"cot-publico",label:"Público"},{id:"cot-privado",label:"Privado"},{id:"cot-todas",label:"Todas"}]},
+    {id:"cotizaciones",label:"Cotizaciones",icon:"quote",subs:[{id:"cot-todas",label:"Todas"},{id:"cot-publico",label:"Público"},{id:"cot-privado",label:"Privado"}]},
+    {id:"importaciones",label:"Importaciones",icon:"package"},
+    {id:"costeador",label:"Costeador",icon:"database"},
     {id:"mantenimientos",label:"Mantenimientos",icon:"maintenance"},
     {id:"arrendamientos",label:"Arrendamientos",icon:"rental"},
     {id:"garantias",label:"Garantías",icon:"warranty"},
     {id:"capacitaciones",label:"Capacitaciones",icon:"training"},
     {id:"unops",label:"UNOPS",icon:"unops"},
-    {id:"base-datos",label:"Base de Datos",icon:"database",subs:[{id:"bd-clientes",label:"Clientes"},{id:"bd-productos",label:"Productos"}]},
+    {id:"base-datos",label:"Base de Datos",icon:"database",subs:[{id:"bd-productos",label:"Equipos y accesorios"},{id:"bd-clientes",label:"Clientes"},{id:"bd-proveedores",label:"Proveedores y marcas"},{id:"bd-especialidades",label:"Especialidades"},{id:"bd-monedas",label:"Monedas y tipo de cambio"}]},
   ];
 
   const renderContent = () => {
@@ -1005,21 +1013,26 @@ export default function App() {
       case "tec-avisos":     return <Avisos/>;
       case "tec-importar":   return <Importar/>;
       case "dashboard":      return <Dashboard quotes={quotes}/>;
-      case "cotizaciones":   return <QuotesList quotes={quotes} onNew={()=>setShowQuoteForm(true)} onEdit={q=>setEditingQuote(q)} category={activeSub==="cot-publico"?"Público":activeSub==="cot-privado"?"Privado":"all"}/>;
+      case "cotizaciones":   return <Cotizaciones key={activeSub||"t"} categoria={activeSub==="cot-publico"?"Público":activeSub==="cot-privado"?"Privado":"all"}/>;
+      case "importaciones":  return <Importaciones/>;
+      case "costeador":      return <Costeador/>;
       case "mantenimientos": return <GenericSection title="Mantenimientos" quotes={quotes} type="Mantenimiento" showCalendar/>;
       case "arrendamientos": return <GenericSection title="Arrendamientos" quotes={quotes} type="Arrendamiento" showCalendar/>;
       case "garantias":      return <GenericSection title="Garantías" quotes={quotes} type="Garantía" showCalendar={false}/>;
       case "capacitaciones": return <TrainingSection/>;
       case "unops":          return <UnopsSection/>;
       case "base-datos":
-        if(activeSub==="bd-productos") return <ProductsDB products={products} onAddProduct={p=>setProducts(ps=>[...ps,p])} user={currentUser}/>;
-        return <ClientsDB clients={clients} onAddClient={handleAddClient} user={currentUser}/>;
+        if(activeSub==="bd-clientes") return <Clientes/>;
+        if(activeSub==="bd-proveedores") return <Proveedores/>;
+        if(activeSub==="bd-especialidades") return <Especialidades/>;
+        if(activeSub==="bd-monedas") return <Monedas/>;
+        return <Catalogo/>;
       default: return <Dashboard quotes={quotes}/>;
     }
   };
 
   return (
-    <TecnicoProvider>
+    <TecnicoProvider usuario={currentUser.name}>
     <div style={{display:"flex",height:"100dvh",fontFamily:"'Segoe UI',system-ui,sans-serif",background:C.bg,overflow:"hidden"}}>
       {movil && menuAbierto && <div onClick={()=>setMenuAbierto(false)} style={{position:"fixed",inset:0,background:"rgba(10,37,64,0.45)",zIndex:40}}/>}
       <div style={{width:movil?270:240,background:C.sidebar,display:"flex",flexDirection:"column",flexShrink:0,overflowY:"auto",...(movil?{position:"fixed",top:0,bottom:0,left:0,zIndex:50,transform:menuAbierto?"translateX(0)":"translateX(-100%)",transition:"transform 0.2s",boxShadow:menuAbierto?"4px 0 24px rgba(0,0,0,0.3)":"none"}:{})}}>
@@ -1066,11 +1079,12 @@ export default function App() {
       <div style={{flex:1,minWidth:0,overflowY:"auto",background:C.bg}}>
         <div style={{background:"white",borderBottom:`1px solid ${C.g200}`,padding:movil?"9px 12px":"11px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,position:"sticky",top:0,zIndex:10}}>
           {movil && <button onClick={()=>setMenuAbierto(true)} aria-label="Menú" style={{border:"none",background:"none",padding:6,cursor:"pointer",fontSize:22,lineHeight:1,color:C.g900}}>☰</button>}
-          <span style={{color:C.g500,fontSize:13,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+          <span className="eq-hide-m" style={{color:C.g500,fontSize:13,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
             {menuItems.find(m=>m.id===activeSection)?.label}
             {activeSub&&` › ${menuItems.find(m=>m.id===activeSection)?.subs?.find(s=>s.id===activeSub)?.label}`}
           </span>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <FiltroEspecialidad compacto={movil}/>
             {movil && <BotonAvisos onClick={()=>nav("tec-avisos")}/>}
             <div className="eq-hide-m" style={{textAlign:"right"}}>
               <p style={{margin:0,fontSize:13,fontWeight:600,color:C.g900}}>{currentUser.name}</p>

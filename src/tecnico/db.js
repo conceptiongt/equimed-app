@@ -7,7 +7,13 @@ const ENV = import.meta.env || {};
 const URL = ENV.VITE_SUPABASE_URL;
 const KEY = ENV.VITE_SUPABASE_ANON_KEY;
 
-export const TABLES = ["tecnicos", "equipos", "servicios", "ausencias", "destinatarios", "avisos"];
+export const TABLES = [
+  // Control técnico
+  "tecnicos", "equipos", "servicios", "ausencias", "destinatarios", "avisos",
+  // Comercial: catálogo, cotizaciones, importaciones y costeo
+  "especialidades", "proveedores", "monedas", "tipos_cambio_hist", "productos", "costos_historial",
+  "clientes", "cotizaciones", "importaciones", "ajustes",
+];
 const BUCKET = "eq-hojas-servicio";
 
 export const supabase = URL && KEY ? createClient(URL, KEY) : null;
